@@ -62,6 +62,16 @@ const NARROW_PX = 720;
 // Panels with a title header, which can fold down to it.
 // Panels that can be placed inside the hero.
 export const EMBED_TYPES = new Set(["sky_tracker", "daily", "hourly", "forecast"]);
+// A filling panel's box and its natural (content) height, as the fill watcher sees them.
+function fillMeasure(el) {
+  const box = el.getBoundingClientRect().height;
+  const prev = [el.style.flex, el.style.height, el.style.minHeight];
+  el.style.flex = "none"; el.style.height = "auto"; el.style.minHeight = "0";
+  const nat = el.getBoundingClientRect().height;
+  [el.style.flex, el.style.height, el.style.minHeight] = prev;
+  return { box, nat };
+}
+
 export const canCollapseType = (t) => !["hero", "metric", "stack", "clock", "chips", "heading"].includes(t);
 const MEDIUM_PX = 1100;
 
@@ -263,6 +273,11 @@ class WeatherStationFlexCard extends LitElement {
   _autoFitPanels() {
     const grid = this.renderRoot?.querySelector(".grid");
     if (!grid) return;
+    const unpin = this._pinFrames(grid);
+    try { this._autoFitPass(grid); } finally { unpin(); }
+  }
+
+  _autoFitPass(grid) {
     this._fitCompactTiles(grid);
     if (!this._autoFit && !grid.querySelector(":scope > section.tile.fill")) { this._watchAutoFit(grid); return; }
     // Our own zoom changes resize the panels: don't let those re-trigger a pass.
@@ -345,6 +360,10 @@ class WeatherStationFlexCard extends LitElement {
         el.style.zoom = String(k * Math.min(1, manual));
         el.__wsfcAuto = k * Math.min(1, manual);
         el.__wsfcFill = k;
+        // What the panel measured right after this fit: the watcher refits only
+        // when that changes (new content), not every time it isn't a perfect fit
+        // (a panel held back by its width, or already at the smallest scale).
+        el.__wsfcFit = fillMeasure(el);
         continue;
       }
       if (!this._autoFit) continue;
@@ -381,7 +400,6 @@ class WeatherStationFlexCard extends LitElement {
   _watchFill(grid) {
     clearTimeout(this._fillT);
     if (!grid.querySelector(":scope > section.tile.fill") || !this.isConnected) return;
-    const min = (Number(this._config.auto_fit_min) || 60) / 100, max = (Number(this._config.auto_fit_max) || 150) / 100;
     const started = (this._fillFrom = this._fillFrom || Date.now());
     const check = () => {
       if (!this.isConnected) return;
@@ -392,14 +410,10 @@ class WeatherStationFlexCard extends LitElement {
         for (const tile of g.querySelectorAll(":scope > section.tile.fill:not(.collapsed)")) {
           const el = [...tile.children].find((x) => x.tagName?.startsWith("WSFC-"));
           if (!el || el.__wsfcFill == null) continue;
-          const box = el.getBoundingClientRect().height;
-          if (!box) continue;
-          const prev = [el.style.flex, el.style.height, el.style.minHeight];
-          el.style.flex = "none"; el.style.height = "auto"; el.style.minHeight = "0";
-          const nat = el.getBoundingClientRect().height;
-          [el.style.flex, el.style.height, el.style.minHeight] = prev;
-          const k = el.__wsfcFill;
-          if ((nat > box + 2 && k > min + 0.005) || (nat < box * 0.96 && k < max - 0.005)) { refit = true; break; }
+          const now = fillMeasure(el), was = el.__wsfcFit;
+          if (!now.box) continue;
+          // Changed since its fit: its box (a new row height) or its contents (a forecast arriving).
+          if (!was || Math.abs(now.box - was.box) > 2 || Math.abs(now.nat - was.nat) > 4) { refit = true; break; }
         }
       }
       if (refit) this._autoFitPanels();
@@ -744,11 +758,28 @@ class WeatherStationFlexCard extends LitElement {
     });
   }
 
+  // Embedded pages (Windy maps, an iframe card) run in their own browser process
+  // and are told about every size change at once, even ones undone in the same
+  // step. While the card tries out row heights and zooms, hold them at their size,
+  // so they don't redraw at each trial size (a map flickering short and back).
+  _pinFrames(grid) {
+    const frames = [];
+    const walk = (root, d) => { if (!root || d > 4) return; for (const n of root.querySelectorAll("iframe, *")) { if (n.localName === "iframe") frames.push(n); else if (n.shadowRoot) walk(n.shadowRoot, d + 1); } };
+    walk(grid, 0);
+    const saved = frames.map((f) => { const s = [f, f.style.width, f.style.height]; if (f.offsetWidth && f.offsetHeight) { f.style.width = `${f.offsetWidth}px`; f.style.height = `${f.offsetHeight}px`; } return s; });
+    return () => { for (const [f, w, h] of saved) { f.style.width = w; f.style.height = h; } };
+  }
+
   _fit() {
     queueMicrotask(() => this._reportDetected());
     const grid = this.renderRoot?.querySelector(".grid");
     const scroller = this.renderRoot?.querySelector(".scroller");
     if (!grid || !scroller) return;
+    const unpin = this._pinFrames(grid);
+    try { this._fitRows(grid, scroller); } finally { unpin(); }
+  }
+
+  _fitRows(grid, scroller) {
     const c = this._config;
     if (!this._full || c.fit_height === false || this._focus != null) {
       if (grid.style.getPropertyValue("--wsfc-row")) grid.style.removeProperty("--wsfc-row");

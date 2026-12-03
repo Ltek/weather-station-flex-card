@@ -1,5 +1,10 @@
 # Changelog
 
+## v2026.12.03.115
+
+- **Fix: Windy maps flickering between full height and short.** While fitting the screen, the card tries out row heights and panel scales and puts the right one back straight away. Ordinary panels never show those trial sizes, but an embedded page such as a Windy map runs in its own browser process and is told about each one. So it redrew at the trial size (about 40 px shorter) and back, every few seconds. Embedded frames are now held at their size while the card fits.
+- **Fix: fitting no longer repeats for no reason.** The "Fill the panel" check looked again every 2 s, then every 10 s, and refitted whenever a panel wasn't a perfect fit, even one already at its best (held back by its width, or at the smallest scale). In a full-screen layout that meant refitting forever. It now refits only when a panel's box or contents change after its fit, such as a forecast arriving.
+
 ## v2026.11.11.114
 
 - **Fog check (on by default):** weather services report haze, smoke, dust and mist as "fog". Home Assistant's OpenWeatherMap integration does this, so on a sunny but hazy or smoky day the card showed fog.
