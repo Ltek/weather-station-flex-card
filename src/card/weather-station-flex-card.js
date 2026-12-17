@@ -26,22 +26,6 @@ import { stationCondition, shownCondition, notFog, deriveHass, clearSkyRadiation
 import { metricEntity } from "./metrics.js";
 globalThis.__wsfcCondition = { stationCondition, shownCondition, notFog, clearSkyRadiation, skyClearness, metricEntity, conditionSummary, resetSolarScale, sunElevation };
 import "../panels/flex.js";
-import "../panels/graph.js";
-import "../panels/wind.js";
-import "../panels/rainviewer.js";
-import "../panels/sun-moon.js";
-import "../panels/metric.js";
-import "../panels/info.js";
-import "../panels/stack.js";
-import "../panels/astronomy.js";
-import "../panels/windy-map.js";
-import "../panels/sunlight.js";
-import "../panels/statistics.js";
-import "../panels/health.js";
-import "../panels/pollen.js";
-import "../panels/air-quality.js";
-import "../panels/clock.js";
-import "../panels/records.js";
 import { foldInfo } from "./fold-info.js";
 import { OPEN_ICONS_SMALL, OPEN_ICONS_FULL, openIcon } from "./icons.js";
 import { activeAlerts, alertsBar, alertStyles } from "./alerts.js";
@@ -49,14 +33,11 @@ import { svEntities } from "./sunlight.js";
 import { metricValue } from "./resolve.js";
 import { openMeteoNow } from "./climate.js";
 import { COMPACT_TYPES, NEEDS_PANEL, compactTiles, compactRow, compactStyles } from "./compact.js";
-import "../panels/watch.js";
-import "../panels/rain.js";
-import "../panels/garden.js";
-import "../panels/lightning.js";
 // The editor is its own file (dist/wsfc-editor.js), loaded when the editor opens;
 // it takes the card's modules from the host table.
 import "./host.generated.js";
 import { lazyLib } from "./lazy.js";
+import { ensurePanel, loadPanels } from "./panel-loader.js";
 
 const NARROW_PX = 720;
 // Panels with a title header, which can fold down to it.
@@ -149,6 +130,17 @@ class WeatherStationFlexCard extends LitElement {
   };
 
   /** Load the card editor (dist/wsfc-editor.js) once. */
+  /** Load every panel type's code (tests, and anything that needs them all now). */
+  static loadPanels(tags) {
+    return loadPanels(tags);
+  }
+
+  // A panel's code arrived: draw again and refit (its size is known now).
+  _panelLoaded() {
+    clearTimeout(this._plT);
+    this._plT = setTimeout(() => { this._fitKey = null; this.requestUpdate(); }, 30);
+  }
+
   static loadEditor() {
     return customElements.get("weather-station-flex-card-editor") ? Promise.resolve() : lazyLib("wsfc-editor.js");
   }
@@ -1240,6 +1232,8 @@ class WeatherStationFlexCard extends LitElement {
     let el = this._els.get(key);
     if (!el) {
       el = document.createElement(panelMeta(p).tag);
+      // Its code may still be on the way: draw and fit again once it's there.
+      ensurePanel(panelMeta(p).tag)?.then(() => this._panelLoaded());
       this._els.set(key, el);
       // Drop stale elements from earlier configs of this slot.
       for (const k of this._els.keys()) if (k !== key && k.startsWith(`${popup ? "pop" : "grid"}:${i}:`)) this._els.delete(k);

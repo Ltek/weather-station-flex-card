@@ -207,18 +207,8 @@ export class WsfcGraph extends LitElement {
   }
 }
 
-export const PRESET_SERIES = {
-  temp_humidity: [
-    { metric: "temperature" },
-    { metric: "dew_point", style: "dashed" },
-    { metric: "humidity", axis: "right", style: "area", color: "#42a5f5" },
-  ],
-  uv_solar: [
-    { metric: "uv_index", style: "area", color: "#ffa726" },
-    { metric: "solar_radiation", axis: "right", color: "#ffd54f" },
-  ],
-  graph: [{ metric: "temperature" }],
-};
+export { PRESET_SERIES } from "./graph-presets.js";
+import { PRESET_SERIES } from "./graph-presets.js";
 
 class WsfcTempHumidity extends WsfcGraph {
   get defaultSeries() {

@@ -8,7 +8,7 @@
 // Fires `panel-changed` with the new panel config.
 import { LitElement, html, css, nothing } from "lit";
 import { METRICS, metricEntity } from "../card/metrics.js";
-import { PRESET_SERIES } from "../panels/graph.js";
+import { PRESET_SERIES } from "../panels/graph-presets.js";
 import { STAT_PRESETS, SGCC_PRESETS, statisticsEngine } from "../panels/statistics.js";
 import { stationDeviceEntities } from "../card/resolve.js";
 import { prune, clone } from "../card/config.js";

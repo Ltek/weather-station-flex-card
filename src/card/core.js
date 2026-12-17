@@ -6,6 +6,8 @@ import "../flex/sections.js";
 import { deepMerge, deepDiff } from "./config.js";
 
 export { deepMerge };
+import { ensureForecastChart, showsForecast } from "./panel-loader.js";
+
 export const CORE_TAG = "wsfc-flex-core";
 export const CORE_EDITOR_TAG = "wsfc-flex-core-editor";
 if (!customElements.get(CORE_TAG)) customElements.define(CORE_TAG, WeatherForecastCard);
@@ -45,6 +47,7 @@ export class CoreSlot {
   }
   update(config, hass) {
     const json = JSON.stringify(config);
+    if (json !== this._json && showsForecast(config)) ensureForecastChart();
     if (!this.el) this.el = document.createElement(CORE_TAG);
     if (json !== this._json) {
       this._json = json;

@@ -21,7 +21,7 @@ import * as m17 from "./sunlight.js";
 import * as m18 from "./unsaved.js";
 import * as m19 from "./weather-station-flex-card.js";
 import * as m20 from "./../panels/flex.js";
-import * as m21 from "./../panels/graph.js";
+import * as m21 from "./../panels/graph-presets.js";
 import * as m22 from "./../panels/statistics.js";
 import * as m23 from "./../../vendor/weather-forecast-card/src/types.ts";
 import * as m24 from "./../../vendor/weather-forecast-card/src/weather-forecast-card.ts";
@@ -47,7 +47,7 @@ globalThis.__wsfcHost = {
   "src/card/unsaved.js": m18,
   "src/card/weather-station-flex-card.js": m19,
   "src/panels/flex.js": m20,
-  "src/panels/graph.js": m21,
+  "src/panels/graph-presets.js": m21,
   "src/panels/statistics.js": m22,
   "vendor/weather-forecast-card/src/types.ts": m23,
   "vendor/weather-forecast-card/src/weather-forecast-card.ts": m24,

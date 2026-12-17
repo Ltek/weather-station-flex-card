@@ -1,5 +1,23 @@
 # Changelog
 
+## v2026.12.17.116
+
+- **Faster start.** The card now loads less code when the dashboard opens:
+  - **Panel code loads on demand.** Each panel type's code is in its own file and is fetched only when a dashboard shows that type. The hero, forecasts and Sky Tracker stay in the card itself.
+  - **Chart.js loads with the first chart.** The history charts and the forecast chart load when a panel needs them. Dashboards without charts never download Chart.js.
+  - **Minified CSS** in the card's styles.
+
+  Measured with a full-screen dashboard of 8 panels on a 4× slower CPU (a tablet), against v2026.12.03.115:
+
+  | | Before | After |
+  |---|---|---|
+  | Loaded at start | 827 KB (271 KB gzipped) | 508 KB (171 KB gzipped) |
+  | First panel drawn | 4.5 s | 1.4 s |
+  | JavaScript run time to first panel | 1.0 s | 0.55 s |
+  | Memory used | 21 MB | 15 MB |
+
+  The card is now several files in `dist/` (HACS installs them all). A manual install needs the whole `dist/` folder.
+
 ## v2026.12.03.115
 
 - **Fix: Windy maps flickering between full height and short.** While fitting the screen, the card tries out row heights and panel scales and puts the right one back straight away. Ordinary panels never show those trial sizes, but an embedded page such as a Windy map runs in its own browser process and is told about each one. So it redrew at the trial size (about 40 px shorter) and back, every few seconds. Embedded frames are now held at their size while the card fits.

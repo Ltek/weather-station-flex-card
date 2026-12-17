@@ -1,0 +1,16 @@
+/* weather-station-flex-card 2026.12.17.116 — https://github.com/Ltek/weather-station-flex-card */
+import{a as F}from"./wsfc-c-QGAYPBAQ.js";import{a as h,g as w}from"./wsfc-c-ZU6K4TGD.js";import{c as b,e as m,g as d,j as c,k as f,m as p,n as g}from"./wsfc-c-VLB6LRAJ.js";var i=b(F(),1),M=[[.03,"New moon"],[.22,"Waxing crescent"],[.28,"First quarter"],[.47,"Waxing gibbous"],[.53,"Full moon"],[.72,"Waning gibbous"],[.78,"Last quarter"],[.97,"Waning crescent"],[1.01,"New moon"]],S=s=>M.find(([n])=>s<n)[1];function x(s,n,e=31){let a=i.getMoonIllumination(s).phase;for(let t=1;t<=e*24;t++){let o=new Date(s.getTime()+t*36e5),l=i.getMoonIllumination(o).phase;if(n===0?l<a:a<n&&l>=n)return o;a=l}return null}function $(s,n=new Date){let{latitude:e,longitude:a}=s?.config||{},t=i.getMoonIllumination(n),o=e!=null?i.getMoonTimes(n,e,a):{};return{phase:t.phase,name:S(t.phase),fraction:t.fraction,rise:o.rise||null,set:o.set||null,alwaysUp:!!o.alwaysUp,alwaysDown:!!o.alwaysDown,nextFull:x(n,.5),nextNew:x(n,0)}}function N(s,n=new Date){let{latitude:e,longitude:a}=s?.config||{};if(e==null)return null;let t=i.getTimes(n,e,a),o=t.sunset-t.sunrise;return{sunrise:t.sunrise,sunset:t.sunset,noon:t.solarNoon,dawn:t.dawn,dusk:t.dusk,daylightMs:o}}var y=s=>new Intl.DateTimeFormat(s?.locale?.language,{hour:"numeric",minute:"2-digit"}),v=s=>new Intl.DateTimeFormat(s?.locale?.language,{weekday:"short",month:"short",day:"numeric"});function I(s){let a=s<.5,t=Math.cos(s*2*Math.PI),o=Math.abs(t)*24,l=a?1:0,u=`M26 2 A24 24 0 0 ${l} 26 50 A${o} 24 0 0 ${t>0?1-l:l} 26 2 Z`;return f`<svg viewBox="0 0 52 52" role="img" aria-label="Moon phase">
+    <circle cx=${26} cy=${26} r=${24} fill="#2b2f36" stroke="rgba(255,255,255,.15)"></circle>
+    <path d=${u} fill="#e9e6d6"></path>
+  </svg>`}var r=class extends g{render(){if(!this.hass)return p;let n=$(this.hass),e=t=>t?y(this.hass).format(t):"\u2014",a=v(this.hass);return c`${w(this.config,"mdi:moon-waning-crescent","Moon")}
+      <div class="wrap" style=${this.config?.moon_size?`--moon-size:${this.config.moon_size}px`:""}>
+        <div class="disc">${I(n.phase)}</div>
+        <div class="facts">
+          <span class="name">${n.name}</span>
+          <span>Illumination</span><span>${Math.round(n.fraction*100)}%</span>
+          <span>Moonrise</span><span>${n.alwaysUp?"up all day":n.alwaysDown?"down all day":e(n.rise)}</span>
+          <span>Moonset</span><span>${e(n.set)}</span>
+          ${n.nextFull?c`<span>Next full</span><span>${a.format(n.nextFull)}</span>`:p}
+          ${n.nextNew?c`<span>Next new</span><span>${a.format(n.nextNew)}</span>`:p}
+        </div>
+      </div>`}};m(r,"properties",{hass:{attribute:!1},config:{attribute:!1},station:{attribute:!1}}),m(r,"styles",[h,d`.wrap{display:flex;align-items:center;gap:18px;flex:1;flex-wrap:wrap}.disc svg{width:var(--moon-size,110px);height:var(--moon-size,110px);display:block}.facts{display:grid;grid-template-columns:auto auto;gap:4px 16px;font-size:calc(13px * var(--wsfc-ts,1))}.facts span:nth-child(odd){color:var(--wsfc-muted)}.name{grid-column:1 / -1;font-size:calc(18px * var(--wsfc-ts,1));font-weight:600;margin-bottom:4px;color:var(--primary-text-color) !important}`]);customElements.get("wsfc-panel-moon")||customElements.define("wsfc-panel-moon",r);export{$ as a,N as b,y as c,v as d,I as e};

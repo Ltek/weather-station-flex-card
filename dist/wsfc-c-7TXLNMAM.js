@@ -1,0 +1,2 @@
+/* weather-station-flex-card 2026.12.17.116 — https://github.com/Ltek/weather-station-flex-card */
+import{b as e}from"./wsfc-c-VLB6LRAJ.js";var t={};e(t,{PRESET_SERIES:()=>r});var r={temp_humidity:[{metric:"temperature"},{metric:"dew_point",style:"dashed"},{metric:"humidity",axis:"right",style:"area",color:"#42a5f5"}],uv_solar:[{metric:"uv_index",style:"area",color:"#ffa726"},{metric:"solar_radiation",axis:"right",color:"#ffd54f"}],graph:[{metric:"temperature"}]};export{r as a,t as b};

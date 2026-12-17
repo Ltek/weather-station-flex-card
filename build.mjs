@@ -40,7 +40,10 @@ const renamePlugin = {
       // Parcel's `import * as x from "bundle-text:..."` yields the string itself;
       // with esbuild a default import is the equivalent.
       code = code.replace(/import \* as (\w+) from "bundle-text:/g, 'import $1 from "bundle-text:');
-      return { contents: applyRenames(code), loader: args.path.endsWith(".ts") ? "ts" : "js" };
+      // The forecast chart (and Chart.js) loads on demand (src/card/panel-loader.js).
+      if (args.path.endsWith(path.join("src", "weather-forecast-card.ts"))) code = code.replace('import "./components/wfc-forecast-chart";', "");
+      const renamed = applyRenames(code);
+      return { contents: preview ? renamed : minifyCssBlocks(renamed), loader: args.path.endsWith(".ts") ? "ts" : "js" };
     });
   },
 };
@@ -60,7 +63,27 @@ const textPlugin = {
     build.onLoad({ filter: /.*/, namespace: "text" }, async (args) => {
       const css = await fs.promises.readFile(args.path, "utf8");
       const inVendor = args.path.startsWith(path.join(root, "vendor"));
-      return { contents: inVendor ? applyRenames(css) : css, loader: "text" };
+      let out = inVendor ? applyRenames(css) : css;
+      if (!preview && args.path.endsWith(".css")) out = (await esbuild.transform(out, { loader: "css", minify: true })).code;
+      return { contents: out, loader: "text" };
+    });
+  },
+};
+
+// Lit css`…` blocks: comments and runs of whitespace removed (production only).
+// Blocks with \${…} expressions are skipped so no JavaScript is touched.
+const minifyCssBlocks = (code) => code.replace(/\bcss`((?:[^`\\$]|\\.|\$(?!\{))*)`/g, (m, body) => {
+  const tight = body.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{};:,>])\s*/g, "$1").replace(/;}/g, "}").trim();
+  return `css\`${tight}\``;
+});
+const cssPlugin = {
+  name: "wsfc-css-min",
+  setup(build) {
+    if (preview) return;
+    build.onLoad({ filter: /[\\/]src[\\/].*\.js$/ }, async (args) => {
+      if (RENAME_DIRS.some((d) => args.path.startsWith(d))) return undefined; // renamePlugin handles those
+      const code = await fs.promises.readFile(args.path, "utf8");
+      return code.includes("css`") ? { contents: minifyCssBlocks(code), loader: "js" } : undefined;
     });
   },
 };
@@ -74,7 +97,7 @@ const common = {
   bundle: true,
   format: "esm",
   target: ["es2020", "safari15"],
-  plugins: [renamePlugin, textPlugin],
+  plugins: [renamePlugin, cssPlugin, textPlugin],
   legalComments: "eof",
   logLevel: "info",
 };
@@ -176,8 +199,13 @@ await esbuild.build({ ...common, entryPoints: [EDITOR_ENTRY], write: false, logL
 
 await esbuild.build({
   ...common,
-  entryPoints: [path.join(root, "src/card/weather-station-flex-card.js")],
-  outfile: path.join(root, "dist/weather-station-flex-card.js"),
+  // Panel types load on demand (src/card/panel-loader.js): their code goes in
+  // dist/wsfc-c-*.js files next to the card (content-hashed names, so a new
+  // version never mixes with a cached old one).
+  entryPoints: { "weather-station-flex-card": path.join(root, "src/card/weather-station-flex-card.js") },
+  outdir: path.join(root, "dist"),
+  splitting: true,
+  chunkNames: "wsfc-c-[hash]",
   minify: !preview,
   sourcemap: false,
   banner: { js: `/* weather-station-flex-card ${pkgVersion} — https://github.com/Ltek/weather-station-flex-card */` },
@@ -202,6 +230,7 @@ if (preview) {
     ...common,
     entryPoints: [path.join(root, "preview/main.js")],
     outfile: path.join(root, "preview/build/main.js"),
+    target: ["es2022"], // dev page only: top-level await (?dist=1 loads the built card)
     minify: false,
     sourcemap: "inline",
   });

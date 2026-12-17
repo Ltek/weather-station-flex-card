@@ -12,13 +12,18 @@ import {
   Tooltip,
   Legend,
 } from "chart.js";
+import ChartDataLabels from "chartjs-plugin-datalabels";
 
 // Only controllers/elements/scales are registered globally. Plugins are passed
 // per chart (INLINE_PLUGINS) because Chart.js plugin registration is global:
 // a globally registered Tooltip/Legend would also appear on the vendored
 // forecast chart, and that chart registers chartjs-plugin-datalabels globally,
 // which baseOptions() switches off for our charts.
-Chart.register(LineController, LineElement, PointElement, LinearScale, BarController, BarElement);
+// The vendored forecast chart registers chartjs-plugin-datalabels globally. It
+// loads on demand, possibly after our charts exist: a chart created before that
+// registration breaks when it updates afterwards, so it's registered here too,
+// before any of our charts (baseOptions() turns it off for them).
+Chart.register(LineController, LineElement, PointElement, LinearScale, BarController, BarElement, ChartDataLabels);
 export const INLINE_PLUGINS = [Filler, Tooltip];
 // For charts that show a legend (per chart, like the others).
 export const LEGEND_PLUGINS = [Filler, Tooltip, Legend];

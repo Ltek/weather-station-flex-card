@@ -7,7 +7,10 @@ import { MockHass } from "./mocks/hass.ts";
 import "./mocks/ha-state-icon.ts";
 import "./mocks/ha-attribute-icon.ts";
 import "./ha-editor-stubs.js";
-import "../src/card/weather-station-flex-card.js";
+// ?dist=1: the built card from dist/ (its split files load over HTTP, as in Home
+// Assistant); otherwise the source, bundled into this page.
+if (new URLSearchParams(location.search).get("dist")) await import(/* built */ new URL("/dist/weather-station-flex-card.js", location.href).href);
+else await import("../src/card/weather-station-flex-card.js");
 
 // ---- Minimal HA element stubs ---------------------------------------------
 const mdiPath = (icon) => {

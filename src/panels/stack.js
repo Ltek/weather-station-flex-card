@@ -11,6 +11,7 @@
 //       - { type: metric, metric: solar_radiation, grow: 2 }   # twice as wide
 import { LitElement, html, css, nothing } from "lit";
 import { PANEL_TYPES, panelMeta } from "../card/panels.js";
+import { ensurePanel } from "../card/panel-loader.js";
 import { tileStyles, onlyOtherStates } from "./shared.js";
 import { compactRow, compactStyles, compactTiles, NEEDS_PANEL } from "../card/compact.js";
 
@@ -223,6 +224,7 @@ class WsfcStack extends LitElement {
     let el = this._els.get(key);
     if (!el) {
       el = document.createElement(panelMeta(p).tag);
+      ensurePanel(panelMeta(p).tag)?.then(() => { this.requestUpdate(); this.card?._panelLoaded?.(); });
       for (const k of this._els.keys()) if (k.startsWith(`${i}:`)) this._els.delete(k);
       this._els.set(key, el);
     }
