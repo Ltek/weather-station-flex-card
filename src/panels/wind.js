@@ -370,9 +370,11 @@ class WsfcWind extends LitElement {
     // For the Wind Rose Card, size its own element (the wrapper is full width).
     const main = fitmain.classList.contains("byh") ? fitmain.firstElementChild || fitmain : fitmain;
     const hostH = this.clientHeight;
-    const mh = main.getBoundingClientRect().height, mw = main.getBoundingClientRect().width;
+    // Screen boxes / k = layout px (k ≠ 1 only inside a scaled view, like the designer's).
+    const k = (this.offsetHeight && this.getBoundingClientRect().height / this.offsetHeight) || 1;
+    const mh = main.getBoundingClientRect().height / k, mw = main.getBoundingClientRect().width / k;
     if (!hostH || !mh || !mw) return;
-    const top = kids[0].getBoundingClientRect().top, bottom = Math.max(...kids.map((k) => k.getBoundingClientRect().bottom));
+    const top = kids[0].getBoundingClientRect().top / k, bottom = Math.max(...kids.map((x) => x.getBoundingClientRect().bottom)) / k;
     // The rose is centred in spare height (auto margins): that space isn't used.
     const cs = getComputedStyle(fitmain);
     const used = bottom - top - (parseFloat(cs.marginTop) || 0) - (parseFloat(cs.marginBottom) || 0);

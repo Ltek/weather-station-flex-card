@@ -442,7 +442,9 @@ class WsfcHeroPanel extends WsfcFlexPanel {
     const kids = [...card.children].filter((k) => { const cs = getComputedStyle(k); return cs.position !== "absolute" && cs.position !== "fixed" && cs.display !== "none"; });
     if (!kids.length) return 0;
     const bottom = Math.max(...kids.map((k) => k.getBoundingClientRect().bottom));
-    return bottom - top + (parseFloat(getComputedStyle(card).paddingBottom) || 0);
+    // In layout px (screen boxes are scaled inside a scaled view, like the designer's).
+    const k = (card.offsetHeight && card.getBoundingClientRect().height / card.offsetHeight) || 1;
+    return (bottom - top) / k + (parseFloat(getComputedStyle(card).paddingBottom) || 0);
   }
 
   // Facts on one line: scaled down to the hero's width (and with the hero's own

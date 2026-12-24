@@ -127,8 +127,12 @@ for (const [name, contents] of LIBS) {
 // through globalThis.__wsfcHost (src/card/host.generated.js, written below),
 // so they are the same instances with the same state.
 const EDITOR_ENTRY = path.join(root, "src/editor/editor.js");
+// The full-screen designer (dist/wsfc-designer.js): loaded by the editor, takes
+// the card's modules the same way.
+const DESIGNER_ENTRY = path.join(root, "src/designer/designer.js");
 const editorOwn = (p) =>
   p.startsWith(path.join(root, "src/editor") + path.sep) ||
+  p.startsWith(path.join(root, "src/designer") + path.sep) ||
   p === path.join(root, "src/flex/sections-editor.js") ||
   p.startsWith(path.join(root, "vendor/weather-forecast-card/src/editor") + path.sep);
 const HOST_PKGS = /^(lit|lit-html|lit-element|@lit\/[^/]+)(\/|$)/;
@@ -159,7 +163,7 @@ const hostPlugin = (mode) => ({
       const named = names.filter((n) => n !== "default");
       return {
         contents: `const m = globalThis.__wsfcHost?.[${JSON.stringify(args.path)}];\n` +
-          `if (!m) throw new Error("wsfc-editor.js: the card did not provide ${args.path}; update every file of the card together");\n` +
+          `if (!m) throw new Error("weather-station-flex-card: the card did not provide ${args.path}; update every file of the card together");\n` +
           (named.length ? `export const { ${named.join(", ")} } = m;\n` : "") +
           (names.includes("default") ? "export default m.default;\n" : ""),
         loader: "js",
@@ -185,7 +189,7 @@ async function exportNames(mod) {
 }
 
 // 1. Find the modules the editor needs from the card.
-await esbuild.build({ ...common, entryPoints: [EDITOR_ENTRY], write: false, logLevel: "error", plugins: [hostPlugin("scan"), ...common.plugins] });
+await esbuild.build({ ...common, entryPoints: [EDITOR_ENTRY, DESIGNER_ENTRY], outdir: path.join(root, ".scan-tmp"), write: false, logLevel: "error", plugins: [hostPlugin("scan"), ...common.plugins] });
 // 2. The card's table of them.
 {
   const keys = [...hostMods.keys()].sort();
@@ -220,6 +224,16 @@ await esbuild.build({
   sourcemap: false,
   logLevel: "error",
   banner: { js: `/* weather-station-flex-card ${pkgVersion} editor — https://github.com/Ltek/weather-station-flex-card */` },
+});
+await esbuild.build({
+  ...common,
+  plugins: [hostPlugin("build"), ...common.plugins],
+  entryPoints: [DESIGNER_ENTRY],
+  outfile: path.join(root, "dist/wsfc-designer.js"),
+  minify: !preview,
+  sourcemap: false,
+  logLevel: "error",
+  banner: { js: `/* weather-station-flex-card ${pkgVersion} designer — https://github.com/Ltek/weather-station-flex-card */` },
 });
 
 if (preview) {

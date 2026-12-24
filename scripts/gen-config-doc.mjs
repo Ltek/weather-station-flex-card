@@ -93,6 +93,8 @@ With no \`panels:\` the card shows its default dashboard (hero, bulletin, Sky Tr
 | \`min_row_height\` / \`max_row_height\` | number px | Limits for the row height calculated in full screen with fit (default 60 / 400). |
 | \`layout_screen\` | \`window\` or \`<width>x<height>\` | Editor only: the Layout map's screen guide. |
 | \`layout_guide\` | \`line\` · \`frame\` | Editor only: how the screen guide is drawn. |
+| \`layout_top_bar\` | \`false\` | Editor only: the screen has no Home Assistant top bar (kiosk mode). Default: 56 px of the screen's height go to it. |
+| \`layout_sidebar\` | \`collapsed\` · \`open\` | Editor only: Home Assistant's sidebar takes 56 / 256 px of the screen's width. Default: not shown. |
 `);
 for (const [title, fields] of [...(S.STATION_FIELDS ? [["Current condition", S.STATION_FIELDS]] : []), ...(S.BACKGROUND_GROUPS || []), ...S.APPEARANCE_GROUPS, ...(S.LAYOUT_GROUPS || []), ...(S.PANEL_GROUPS || [])]) {
   out.push(`### ${title}\n\n${table(fields, S.GENERAL_DEFAULTS)}\n`);

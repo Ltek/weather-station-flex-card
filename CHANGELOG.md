@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.24.117
+
+- **Screen guide** (Layout Map): more screen sizes, grouped as Phone, Tablet, Laptop and Desktop and TV (1280×800 now names the Lenovo Tab M10 and Fire HD 10), and your own named sizes. New: **Subtract Home Assistant's top bar** (on by default, as before; turn it off for kiosk mode) and **Sidebar** (not shown, collapsed 56 px or open 256 px), so the guide matches the space the dashboard really has.
+- Panel sizes are measured the same way inside a scaled view, so a card shown zoomed out fits its rows correctly.
+- Work in progress, not switched on yet: a full-screen layout designer.
+
 ## v2026.12.17.116
 
 - **Faster start.** The card now loads less code when the dashboard opens:

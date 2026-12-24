@@ -377,7 +377,7 @@ class WeatherStationFlexCard extends LitElement {
     // Scaling changes the height of folded and content-sized panels: solve the
     // rows once more if the page no longer matches the screen.
     const sc = this.renderRoot.querySelector(".scroller");
-    if (this._strict && sc && !this._afRefit && Math.abs(grid.getBoundingClientRect().height - sc.clientHeight) > 2) {
+    if (this._strict && sc && !this._afRefit && Math.abs(grid.offsetHeight - sc.clientHeight) > 2) {
       this._afRefit = true;
       try { this._fit(); } finally { this._afRefit = false; }
     }
@@ -786,7 +786,9 @@ class WeatherStationFlexCard extends LitElement {
     // grid at two row heights to get the slope, then solve for a fit.
     const at = (x) => {
       grid.style.setProperty("--wsfc-row", `${x}px`);
-      return grid.getBoundingClientRect().height;
+      // Layout height (offsetHeight), like clientHeight above: unchanged by a
+      // CSS transform around the card (the designer shows it scaled down).
+      return grid.offsetHeight;
     };
     const x0 = min, x1 = min + 40;
     const h0 = at(x0), h1 = at(x1);

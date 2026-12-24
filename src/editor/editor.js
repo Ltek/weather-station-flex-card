@@ -23,6 +23,8 @@ import { prune, clone, fitMode } from "../card/config.js";
 import { METRICS, metricEntity } from "../card/metrics.js";
 import "./layout-map.js";
 import "./layout-probe.js";
+import { lazyLib } from "../card/lazy.js";
+import { SCREEN_GROUPS, TOP_BAR, SIDEBAR, sizeLabel, isPreset, ownSizes, screenOf, frameOf } from "./screens.js";
 import { renderFields, fieldStyles } from "./fields.js";
 import { openConfigDialog } from "./config-io.js";
 import { setUnsaved, isLive, setLive } from "../card/unsaved.js";
@@ -377,6 +379,28 @@ class WeatherStationFlexCardEditor extends LitElement {
 
   updated() {
     this._renderedAt = Date.now();
+    // The full-screen designer shows this editor's config and panel settings.
+    if (this._designer?.isConnected) this._designer.refresh();
+  }
+
+  // Experimental: the full-screen layout designer (dist/wsfc-designer.js, loaded on first use).
+  _designerButton() {
+    if (this._config.experimental_designer !== true) return nothing;
+    return html`<div class="presets"><button class="btn" ?disabled=${this._designerLoading} @click=${async () => {
+      this._designerLoading = true;
+      this.requestUpdate();
+      try {
+        const m = await lazyLib("wsfc-designer.js");
+        m.openDesigner(this);
+      } catch (e) {
+        console.error(e);
+        alert(e.message || e);
+      } finally {
+        this._designerLoading = false;
+        this.requestUpdate();
+      }
+    }}><ha-icon icon="mdi:view-dashboard-edit-outline"></ha-icon>${this._designerLoading ? "Opening…" : "Open full-screen designer"}</button>
+    <span class="tag">experimental</span></div>`;
   }
 
   connectedCallback() {
@@ -388,6 +412,7 @@ class WeatherStationFlexCardEditor extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._designer?.close();
     window.removeEventListener("wsfc-detected", this._onDetected);
     clearTimeout(this._hassTimer);
     this._hassTimer = null;
@@ -883,7 +908,11 @@ class WeatherStationFlexCardEditor extends LitElement {
     const c = this._config;
     const scr = c.layout_screen;
     if (!scr || (c.layout_guide || "line") === "off") return null;
-    const [w, h] = scr === "window" ? [window.innerWidth, window.innerHeight] : String(scr).split(/[x×]/).map(Number);
+    const sz = screenOf(c);
+    if (!sz) return null;
+    // Home Assistant's frame: the sidebar takes width, the top bar height.
+    const fr = frameOf(c);
+    const w = Math.max(200, sz[0] - fr.side), h = sz[1] - fr.top + TOP_BAR;
     if (!w || !h) return null;
     const gap = c.gap ?? 12;
     const full = c.layout === "fullscreen";
@@ -895,10 +924,9 @@ class WeatherStationFlexCardEditor extends LitElement {
 
   _screenGuide() {
     const c = this._config;
-    const presets = [["", "Off"], ["window", `This browser window (${window.innerWidth}×${window.innerHeight})`], ["1920x1080", "1920×1080 (16:9 desktop)"], ["2560x1440", "2560×1440 (16:9)"], ["3440x1440", "3440×1440 (21:9)"],
-      ["1366x768", "1366×768 (laptop)"], ["1280x800", "1280×800 (16:10 tablet)"], ["1180x820", "1180×820 (iPad landscape)"], ["820x1180", "820×1180 (iPad portrait)"], ["1080x1920", "1080×1920 (portrait panel)"]];
     const cur = c.layout_screen || "";
-    const custom = cur && !presets.some(([v]) => v === cur);
+    const own = ownSizes();
+    const custom = cur && cur !== "window" && !isPreset(cur) && !own.some((e) => e.size === cur);
     const set = (patch) => {
       const next = { ...this._config, ...patch };
       for (const k of Object.keys(patch)) if (patch[k] == null || patch[k] === "") delete next[k];
@@ -907,17 +935,32 @@ class WeatherStationFlexCardEditor extends LitElement {
     return html`<div class="guidebar">
       <div class="frow"><label for="lg-s">Screen guide</label>
         <select id="lg-s" class="sel" @change=${(e) => set({ layout_screen: e.target.value === "custom" ? "1600x900" : e.target.value || undefined })}>
-          ${presets.map(([v, l]) => html`<option value=${v} ?selected=${v === cur}>${l}</option>`)}
+          <option value="" ?selected=${!cur}>Off</option>
+          <option value="window" ?selected=${cur === "window"}>This browser window (${window.innerWidth}×${window.innerHeight})</option>
+          ${own.length ? html`<optgroup label="Your screens">${own.map((e) => html`<option value=${e.size} ?selected=${e.size === cur}>${e.name} (${sizeLabel(e.size)})</option>`)}</optgroup>` : nothing}
+          ${SCREEN_GROUPS.map(([g, list]) => html`<optgroup label=${g}>${list.map(([v, l]) => html`<option value=${v} ?selected=${v === cur}>${sizeLabel(v)} (${l})</option>`)}</optgroup>`)}
           <option value="custom" ?selected=${custom}>Custom size…</option>
         </select><button class="btn sm ghost" title="Set the Screen guide to this device's browser window (open the editor on the tablet and press this)" @click=${() => set({ layout_screen: `${window.innerWidth}x${window.innerHeight}` })}><ha-icon icon="mdi:tablet"></ha-icon>This device</button></div>
       ${custom ? html`<div class="frow"><label for="lg-c">Width × height</label>
         <input id="lg-c" class="ftext" .value=${cur} placeholder="1600x900" @change=${(e) => set({ layout_screen: /^\d{3,5}\s*[x×]\s*\d{3,5}$/.test(e.target.value.trim()) ? e.target.value.trim().replace(/\s+/g, "").replace("×", "x") : cur })} /></div>` : nothing}
+      ${cur ? this._frameRows(set) : nothing}
       ${cur ? html`<div class="frow"><label for="lg-m">Show as</label>
         <select id="lg-m" class="sel" @change=${(e) => set({ layout_guide: e.target.value === "line" ? undefined : e.target.value })}>
           ${[["line", "Dotted line at the screen edge"], ["frame", "Frame — shade what's off screen"]].map(([v, l]) => html`<option value=${v} ?selected=${(c.layout_guide || "line") === v}>${l}</option>`)}
         </select></div>
-        <div class="fhelp">The map is drawn to that screen's scale (window size inside the browser, below the dashboard header).${c.layout === "fullscreen" && fitMode(c) !== "none" ? " Full screen with fit: rows share the screen height, as on the dashboard." : " Panels below the line need scrolling."}</div>` : nothing}
+        <div class="fhelp">The map is drawn to that screen's scale (the browser window, less Home Assistant's top bar and sidebar as set above).${c.layout === "fullscreen" && fitMode(c) !== "none" ? " Full screen with fit: rows share the screen height, as on the dashboard." : " Panels below the line need scrolling."}</div>` : nothing}
     </div>`;
+  }
+
+  // Home Assistant's own frame on the chosen screen (shared with the designer).
+  _frameRows(set) {
+    const c = this._config;
+    return html`<label class="chk"><input type="checkbox" .checked=${c.layout_top_bar !== false}
+        @change=${(e) => set({ layout_top_bar: e.target.checked ? undefined : false })} />Subtract Home Assistant's top bar (${TOP_BAR} px)</label>
+      <div class="frow"><label for="lg-sb">Sidebar</label>
+        <select id="lg-sb" class="sel" @change=${(e) => set({ layout_sidebar: e.target.value || undefined })}>
+          ${[["", "Not shown (kiosk mode or narrow screen)"], ["collapsed", `Collapsed (${SIDEBAR.collapsed} px)`], ["open", `Open (${SIDEBAR.open} px)`]].map(([v, l]) => html`<option value=${v} ?selected=${(c.layout_sidebar || "") === v}>${l}</option>`)}
+        </select></div>`;
   }
 
   _layoutEditor() {
@@ -951,7 +994,7 @@ class WeatherStationFlexCardEditor extends LitElement {
               ? html`<button class="btn sm ghost" @click=${() => setPhone(null)}><ha-icon icon="mdi:delete-outline"></ha-icon>Remove the phone layout</button>`
               : html`<button class="btn sm" @click=${() => setPhone(grid.map(({ p, i }) => ({ i, span: 12, ...(p.rows ? { rows: p.rows } : {}) })))}><ha-icon icon="mdi:cellphone"></ha-icon>Create a phone layout</button>`}</div>
             ${phone ? html`<wsfc-layout-map .panels=${phonePanels()} .gravity=${this._config.layout_gaps !== "keep"} @layout-changed=${(e) => setPhone(fromPhone(e.detail.panels))}></wsfc-layout-map>` : nothing}`
-        : html`<p class="hint"><b>Drag</b> a panel to any place on the grid: panels in its way move down, nothing else moves. Drag its <b>right or bottom edge</b> (or the corner) to resize, in quarter rows. Keyboard: arrows move one cell, Shift+arrows resize. This is the main layout${phone ? "; phones use the Phone layout" : " — phones stack the panels automatically (or set a Phone layout above)"}. Dashed = hidden on load.</p>
+        : html`${this._designerButton()}<p class="hint"><b>Drag</b> a panel to any place on the grid: panels in its way move down, nothing else moves. Drag its <b>right or bottom edge</b> (or the corner) to resize, in quarter rows. Keyboard: arrows move one cell, Shift+arrows resize. This is the main layout${phone ? "; phones use the Phone layout" : " — phones stack the panels automatically (or set a Phone layout above)"}. Dashed = hidden on load.</p>
             ${this._screenGuide()}
             ${this._guideSpec() ? html`<wsfc-layout-probe .hass=${this.hass} .config=${this._config} .guide=${this._guideSpec()}
               @probe-measured=${(e) => { this._measured = e.detail; this.requestUpdate(); }}></wsfc-layout-probe>` : nothing}
@@ -1509,6 +1552,7 @@ class WeatherStationFlexCardEditor extends LitElement {
     .chk span:not(.tag) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .chk ha-icon { --mdc-icon-size: var(--ltek-icon-sm); color: var(--ltek-c-icon); flex: 0 0 auto; }
     .chk.nested { padding-left: var(--ltek-sp-6, 24px); }
+    .presets .tag { font-size: var(--ltek-fs-tiny); font-weight: var(--ltek-fw-bold); text-transform: uppercase; color: var(--warning-color, #ffa600); border: 1px solid currentColor; border-radius: 4px; padding: 1px 5px; align-self: center; }
     .chk .tag { font-size: var(--ltek-fs-tiny); color: var(--ltek-c-muted); white-space: nowrap; }
     /* A stack's panels, indented under its row. */
     .kids { margin: 0 var(--ltek-sp-2) var(--ltek-sp-2) var(--ltek-sp-6, 24px); padding-left: var(--ltek-sp-3); border-left: 2px solid var(--ltek-c-accent); display: flex; flex-direction: column; gap: var(--ltek-sp-2); }
